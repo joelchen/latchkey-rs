@@ -1,0 +1,95 @@
+syntax = "proto3";
+
+package latchkey.v1;
+
+import "latchkey/v1/common.proto";
+import "latchkey/v1/subjects.proto";
+
+// A group as the directory knows it. Keyed by external_id, never by name.
+// Names are stored as sent and two directory groups may share one.
+message DirectoryGroup {
+  string external_id = 1;
+  string name = 2;
+}
+
+message GroupMemberChange {
+  string group_external_id = 1;
+  Subject subject = 2;
+}
+
+// One directory change.
+//
+// Every user and every group stores the source_version of the newest change
+// applied to it, and a group's version covers its name, its deletion and its
+// members. A change older than the stored version is dropped and counted as
+// stale. A change with the same or a newer version is applied.
+//
+// So the caller numbers its calls and gives every change in a call that
+// call's number. It never reuses a number for another call, and it does not
+// send a later change for an object until the call carrying the earlier one
+// has succeeded. Sending the same call again is always safe.
+message DirectoryChange {
+  // 1 or more.
+  int64 source_version = 1;
+  oneof change {
+    // Creates the user or sets its active, display_name and email. An empty
+    // display_name or email clears the stored one, and active left unset
+    // deactivates. A user saved by a check or added by an Admin becomes a
+    // directory user. Users only. source is ignored.
+    SubjectRecord upsert_subject = 2;
+    // Makes the user a directory user too. Bindings and memberships stay,
+    // so a later upsert restores access. An unknown user is stored inactive,
+    // so a check cannot create it. Users only.
+    Subject deactivate_subject = 3;
+    // Creates the group, renames it, or restores a deleted one with no
+    // members.
+    DirectoryGroup upsert_group = 4;
+    // The group's external_id. Removes its members. Its bindings stay and
+    // grant nothing. An unknown group is skipped.
+    string delete_group = 5;
+    // The group and the subject must exist.
+    GroupMemberChange add_member = 6;
+    // A missing group or subject is skipped.
+    GroupMemberChange remove_member = 7;
+  }
+}
+
+message ApplyDirectoryChangesRequest {
+  string tenant = 1;
+  // 1 to 1,000, applied in order.
+  repeated DirectoryChange changes = 2;
+}
+
+// applied, skipped and stale add up to the number of changes sent.
+message ApplyDirectoryChangesResponse {
+  // Changes that altered something.
+  uint32 applied = 1;
+  // Changes that altered nothing, such as a repeat.
+  uint32 skipped = 2;
+  uint64 revision = 3;
+  // Changes older than the stored version, which were dropped. A late copy
+  // of a call that already landed shows up here and loses nothing. Any
+  // other stale change was lost. Repair a user with a new upsert_subject or
+  // deactivate_subject, a group's name or deletion with a new upsert_group
+  // or delete_group, and its members with ReplaceDirectoryGroupMembers.
+  uint32 stale = 4;
+}
+
+message ReplaceDirectoryGroupMembersRequest {
+  string tenant = 1;
+  string group_external_id = 2;
+  // Taken before reading the member list from the directory, so a removal
+  // that lands in between is newer than this call.
+  int64 source_version = 3;
+  // At most 10,000. Every subject must exist. Every member not listed is
+  // removed.
+  repeated Subject subjects = 4;
+}
+
+message ReplaceDirectoryGroupMembersResponse {
+  uint32 added = 1;
+  uint32 removed = 2;
+  uint64 revision = 3;
+  // The group has a newer version, so nothing changed.
+  bool stale = 4;
+}

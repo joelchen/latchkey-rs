@@ -1,0 +1,116 @@
+syntax = "proto3";
+
+package latchkey.v1;
+
+import "google/protobuf/empty.proto";
+
+// Action is the one fixed vocabulary every product shares.
+enum Action {
+  ACTION_UNSPECIFIED = 0;
+  // View a resource, its versions, logs and children. Tenant scope only.
+  ACTION_READ = 1;
+  // Make a new resource of the kind. Tenant scope only.
+  ACTION_CREATE = 2;
+  // Change a resource or its configuration, including schedules and notifiers.
+  ACTION_UPDATE = 3;
+  // Remove a resource.
+  ACTION_DELETE = 4;
+  // Execute a resource: run a pipeline, call a function, signal a run.
+  ACTION_INVOKE = 5;
+  // Act through a resource without changing it: browse a connection's
+  // schemas, or attach it to another resource.
+  ACTION_USE = 6;
+}
+
+message ActionList {
+  repeated Action actions = 1;
+}
+
+// SubjectType says whether a subject is a user or a service.
+enum SubjectType {
+  SUBJECT_TYPE_UNSPECIFIED = 0;
+  SUBJECT_TYPE_USER = 1;
+  SUBJECT_TYPE_SERVICE = 2;
+}
+
+// Subject is a user or a service.
+message Subject {
+  SubjectType type = 1;
+  // The id the request path carries: the platform user id from ResolveCaller
+  // in Galaxy Cloud, the IdP's immutable id standalone.
+  string id = 2;
+}
+
+message ResourceRef {
+  // domain.type, e.g. "filament.pipeline".
+  string kind = 1;
+  string id = 2;
+}
+
+message Scope {
+  oneof scope {
+    // Every resource of a kind in the tenant, for each kind the role holds.
+    google.protobuf.Empty tenant = 1;
+    // One resource of one kind.
+    ResourceRef resource = 2;
+  }
+}
+
+message Member {
+  oneof member {
+    Subject subject = 1;
+    string group_id = 2;
+  }
+}
+
+// Kind is a resource type within a domain, such as filament. Products declare
+// kinds through the (latchkey.v1.kind) service option and push them with
+// RegisterDomain.
+message Kind {
+  // domain.type, e.g. "filament.pipeline".
+  string name = 1;
+  // The subset of the shared vocabulary this kind supports.
+  repeated Action actions = 2;
+  // Only Admin holds any action on an admin-only kind.
+  bool admin_only = 3;
+  // Whether a binding may name one resource of this kind. False for child
+  // kinds, which are controlled through their parent.
+  bool resource_scoped = 4;
+  // For child kinds, e.g. "filament.pipeline" for "filament.run".
+  string parent_kind = 5;
+  // Output only. True while the kind is retired.
+  bool retired = 6;
+  // What people see, such as "Pipeline". Empty shows the name as it is. A
+  // push with it empty keeps the stored one.
+  string display_name = 7;
+}
+
+// Domain is a product that registers kinds, such as filament.
+message Domain {
+  // The prefix of every kind name the product registers, e.g. "filament".
+  string name = 1;
+  // What people see, such as "Filament". Empty shows the name as it is.
+  string display_name = 2;
+  // The product's logo, an escaped https URL of at most 2048 bytes. Empty
+  // shows no logo.
+  string logo_url = 3;
+}
+
+// Requirement is one check an RPC needs before its handler runs. Products
+// declare requirements with the (latchkey.v1.requires) method option.
+message Requirement {
+  // Defaults to the service's first declared kind.
+  string kind = 1;
+  Action action = 2;
+  // Field path to the resource id: "id", "connection.id",
+  // "graph.nodes[].connection_id". A repeated path ([]) expands to one
+  // requirement per element.
+  string id_field = 3;
+  // Child kind whose id is in id_field. The check runs on its parent, found
+  // through the product's parent resolver.
+  string resolve_parent = 4;
+  // Apply only when this field is set.
+  string if_set = 5;
+  // Apply only when this field is empty.
+  string unless_set = 6;
+}

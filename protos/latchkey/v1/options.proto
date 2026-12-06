@@ -1,0 +1,39 @@
+syntax = "proto3";
+
+package latchkey.v1;
+
+import "google/protobuf/descriptor.proto";
+import "latchkey/v1/common.proto";
+
+// Products annotate their own services and RPCs with these options. The
+// annotations are the single source for both what a product registers and
+// what its interceptor enforces. See
+// docs/pages/guides/usage/integrating.mdx.
+//
+// Latchkey options use field numbers 50001 to 50099, in the range protobuf
+// reserves for in-house use. The SDK refuses a number in that range it does
+// not know, so a product built against a newer options.proto fails at
+// startup instead of losing an option. Register the range in protobuf's
+// global extension registry before the first public release, so Latchkey
+// options cannot collide with another library's.
+
+extend google.protobuf.FileOptions {
+  // The product the file's kinds belong to: its name, display name and logo.
+  Domain domain = 50005;
+}
+
+extend google.protobuf.ServiceOptions {
+  // The kinds this service's RPCs act on. The first is the default kind for
+  // its requirements.
+  repeated Kind kind = 50001;
+}
+
+extend google.protobuf.MethodOptions {
+  // Every requirement must pass, evaluated in one CheckBatch against one
+  // snapshot.
+  repeated Requirement requires = 50002;
+  // No caller needed (sign-in RPCs).
+  bool public = 50003;
+  // Any authenticated caller of the tenant, no permission (GetSession).
+  bool authenticated = 50004;
+}

@@ -1,0 +1,45 @@
+syntax = "proto3";
+
+package latchkey.v1;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+import "latchkey/v1/pagination.proto";
+
+// AuditEntry is one write to Latchkey's policy, as the audit log records it.
+message AuditEntry {
+  string id = 1;
+  // Empty for instance-level writes to domains and kinds.
+  string tenant = 2;
+  // The tenant revision the write produced, or the instance revision.
+  uint64 revision = 3;
+  // A subject (user:..., service:...), "directory", "config" or an
+  // operator.
+  string actor = 4;
+  // The staff member, when acting as the subject.
+  string impersonator = 5;
+  // e.g. "binding.create", "group.members" (a membership diff).
+  string operation = 6;
+  google.protobuf.Struct before = 7;
+  google.protobuf.Struct after = 8;
+  google.protobuf.Timestamp created_at = 9;
+}
+
+message ListAuditEntriesRequest {
+  // A tenant's entries. Empty lists the instance-level entries, for
+  // operators only.
+  string tenant = 1;
+  // Optional filters.
+  google.protobuf.Timestamp since = 2;
+  string actor = 3;
+  // What the write changed, the part of an operation before the dot, such
+  // as "binding" or "role".
+  string entity = 4;
+  PaginationRequest pagination = 5;
+}
+
+message ListAuditEntriesResponse {
+  // Newest first.
+  repeated AuditEntry entries = 1;
+  PaginationResponse pagination = 2;
+}

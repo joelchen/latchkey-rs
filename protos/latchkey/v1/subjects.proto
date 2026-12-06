@@ -1,0 +1,85 @@
+syntax = "proto3";
+
+package latchkey.v1;
+
+import "latchkey/v1/common.proto";
+import "latchkey/v1/pagination.proto";
+
+enum SubjectSource {
+  SUBJECT_SOURCE_UNSPECIFIED = 0;
+  // Saved the first time an unseen user of the tenant was checked.
+  SUBJECT_SOURCE_JIT = 1;
+  SUBJECT_SOURCE_MANUAL = 2;
+  SUBJECT_SOURCE_DIRECTORY = 3;
+  SUBJECT_SOURCE_SCIM = 4;
+}
+
+message SubjectRecord {
+  Subject subject = 1;
+  // Output only.
+  SubjectSource source = 2;
+  bool active = 3;
+  string display_name = 4;
+  string email = 5;
+}
+
+message AddSubjectRequest {
+  string tenant = 1;
+  Subject subject = 2;
+  string display_name = 3;
+  string email = 4;
+}
+
+message AddSubjectResponse {
+  SubjectRecord subject = 1;
+  uint64 revision = 2;
+}
+
+message GetSubjectRequest {
+  string tenant = 1;
+  Subject subject = 2;
+}
+
+message GetSubjectResponse {
+  SubjectRecord subject = 1;
+  uint64 revision = 2;
+}
+
+message ListSubjectsRequest {
+  string tenant = 1;
+  PaginationRequest pagination = 2;
+  // Optional search over id, display name and email, matching any part of
+  // them and ignoring the case of ASCII letters only.
+  string search = 3;
+}
+
+message ListSubjectsResponse {
+  repeated SubjectRecord subjects = 1;
+  PaginationResponse pagination = 2;
+  uint64 revision = 3;
+}
+
+message SetSubjectActiveRequest {
+  string tenant = 1;
+  Subject subject = 2;
+  bool active = 3;
+}
+
+message SetSubjectActiveResponse {
+  SubjectRecord subject = 1;
+  uint64 revision = 2;
+}
+
+message UpdateSubjectRequest {
+  string tenant = 1;
+  Subject subject = 2;
+  // Each field that is set replaces the stored value, and an empty string
+  // clears it. A field left unset keeps its value.
+  optional string display_name = 3;
+  optional string email = 4;
+}
+
+message UpdateSubjectResponse {
+  SubjectRecord subject = 1;
+  uint64 revision = 2;
+}

@@ -1,0 +1,143 @@
+syntax = "proto3";
+
+package latchkey.v1;
+
+import "latchkey/v1/audit.proto";
+import "latchkey/v1/authorization.proto";
+import "latchkey/v1/bindings.proto";
+import "latchkey/v1/directory.proto";
+import "latchkey/v1/domain.proto";
+import "latchkey/v1/groups.proto";
+import "latchkey/v1/roles.proto";
+import "latchkey/v1/subjects.proto";
+import "latchkey/v1/tenants.proto";
+
+// Latchkey answers one question before a product RPC reaches its handler:
+// may this subject perform this action on this kind, and on this resource?
+//
+// Every service here is served over ConnectRPC from one HTTP server. The hot
+// path is AuthorizationService. The rest is the management surface used by
+// the admin UI, the CLI, product SDKs and directory sync.
+//
+// Management writes return the tenant's new access revision, and domain and
+// kind writes the new instance revision. For read-your-writes, pass the first
+// as min_revision and the second as min_instance_revision on a later Check.
+
+// AuthorizationService is the hot path. Called by interceptors and UIs.
+// Domain owners may check any subject. Anyone else may check only itself,
+// in its own tenant. UNAVAILABLE means the replica could not confirm its
+// policy against the database in time, and callers treat it as a deny.
+service AuthorizationService {
+  rpc Check(CheckRequest) returns (CheckResponse);
+  // All-must-pass requirements and UI button state, evaluated against one
+  // snapshot of one tenant.
+  rpc CheckBatch(CheckBatchRequest) returns (CheckBatchResponse);
+  // Effective access for a subject, and why one check allows or denies.
+  // About another subject, Admin only.
+  rpc ExplainAccess(ExplainAccessRequest) returns (ExplainAccessResponse);
+}
+
+// DomainService holds the domains and kinds every tenant shares. Called by
+// the product SDK at boot. There is no ownership RPC: LATCHKEY_DOMAINS is
+// the only source of domain owners, written to the domains table at
+// startup.
+service DomainService {
+  // Idempotent and additive. Only the domain's configured owner may push.
+  rpc RegisterDomain(RegisterDomainRequest) returns (RegisterDomainResponse);
+  // Every registered domain with its display name and logo, in name order.
+  rpc ListDomains(ListDomainsRequest) returns (ListDomainsResponse);
+  rpc ListKinds(ListKindsRequest) returns (ListKindsResponse);
+  // Operators only.
+  rpc RetireKind(RetireKindRequest) returns (RetireKindResponse);
+  // Operators only.
+  rpc RestoreKind(RestoreKindRequest) returns (RestoreKindResponse);
+}
+
+// TenantService provisions tenants. Called by operators, domain owners and
+// bootstrap.
+service TenantService {
+  // Creates the tenant's revision row and binds Everyone to Viewer and
+  // the first Admin. A no-op when the tenant exists, unless it has no
+  // Admin and an operator is calling. Then first_admin is bound.
+  rpc EnsureTenant(EnsureTenantRequest) returns (EnsureTenantResponse);
+}
+
+// RoleService manages custom roles and lists the built-ins. Called by the
+// admin UI and CLI.
+service RoleService {
+  rpc ListRoles(ListRolesRequest) returns (ListRolesResponse);
+  rpc GetRole(GetRoleRequest) returns (GetRoleResponse);
+  rpc CreateRole(CreateRoleRequest) returns (CreateRoleResponse);
+  // Takes effect immediately on every binding of the role.
+  rpc UpdateRole(UpdateRoleRequest) returns (UpdateRoleResponse);
+  // FAILED_PRECONDITION while the role has bindings.
+  rpc DeleteRole(DeleteRoleRequest) returns (DeleteRoleResponse);
+}
+
+// BindingService grants and revokes access. Called by the admin UI, CLI and
+// SDK.
+service BindingService {
+  // INVALID_ARGUMENT if the binding cannot be enforced, e.g. a resource
+  // scope on a kind that is not resource_scoped, or a member that does not
+  // exist.
+  rpc CreateBinding(CreateBindingRequest) returns (CreateBindingResponse);
+  rpc DeleteBinding(DeleteBindingRequest) returns (DeleteBindingResponse);
+  // Filter by member, role or scope.
+  rpc ListBindings(ListBindingsRequest) returns (ListBindingsResponse);
+  // After a resource is deleted. Domain owners, on their own kinds.
+  rpc PurgeResource(PurgeResourceRequest) returns (PurgeResourceResponse);
+}
+
+// GroupService manages manual groups and their membership. Called by the
+// admin UI and CLI. Writes to directory groups return FAILED_PRECONDITION,
+// as do writes to the built-in Everyone group, whose membership is
+// computed.
+service GroupService {
+  rpc CreateGroup(CreateGroupRequest) returns (CreateGroupResponse);
+  rpc UpdateGroup(UpdateGroupRequest) returns (UpdateGroupResponse);
+  // FAILED_PRECONDITION while the group has bindings.
+  rpc DeleteGroup(DeleteGroupRequest) returns (DeleteGroupResponse);
+  rpc ListGroups(ListGroupsRequest) returns (ListGroupsResponse);
+  rpc AddMembers(AddMembersRequest) returns (AddMembersResponse);
+  rpc RemoveMembers(RemoveMembersRequest) returns (RemoveMembersResponse);
+  rpc ListMembers(ListMembersRequest) returns (ListMembersResponse);
+}
+
+// SubjectService manages subjects not synced from the directory. Called by
+// the admin UI and CLI. Directory-synced subjects are read only here.
+service SubjectService {
+  rpc AddSubject(AddSubjectRequest) returns (AddSubjectResponse);
+  rpc GetSubject(GetSubjectRequest) returns (GetSubjectResponse);
+  rpc ListSubjects(ListSubjectsRequest) returns (ListSubjectsResponse);
+  // An inactive subject is denied everything.
+  rpc SetSubjectActive(SetSubjectActiveRequest) returns (SetSubjectActiveResponse);
+  // Sets a subject's display name or email. INVALID_ARGUMENT when neither is
+  // set, NOT_FOUND for an unknown subject, FAILED_PRECONDITION for one synced
+  // from the directory.
+  rpc UpdateSubject(UpdateSubjectRequest) returns (UpdateSubjectResponse);
+}
+
+// DirectoryService is directory sync from the tenant's directory owner
+// (Management in Galaxy Cloud), the service named by
+// LATCHKEY_DIRECTORY_OWNER, which is its only caller. Subjects and groups
+// written here are read only everywhere else. With no owner configured,
+// nobody may call it. It is not held to the last-Admin guard, since the
+// directory is the source of truth. The tenant must be provisioned first.
+service DirectoryService {
+  // Many changes in one transaction and one revision bump, all or none. A
+  // change that alters nothing is skipped and bumps nothing, and one older
+  // than the stored version is dropped as stale. See DirectoryChange for
+  // the ordering rules a caller follows.
+  rpc ApplyDirectoryChanges(ApplyDirectoryChangesRequest) returns (ApplyDirectoryChangesResponse);
+  // A group's full membership, for the initial sync and periodic
+  // reconciles, and the repair after a stale change. Applied and audited as
+  // a diff against the current membership.
+  rpc ReplaceDirectoryGroupMembers(ReplaceDirectoryGroupMembersRequest) returns (ReplaceDirectoryGroupMembersResponse);
+}
+
+// AuditService reads the audit log. Called by the admin UI and CLI. A
+// tenant's Admin reads that tenant's entries; operators also read the
+// instance-level entries for domains and kinds.
+service AuditService {
+  rpc ListAuditEntries(ListAuditEntriesRequest) returns (ListAuditEntriesResponse);
+}

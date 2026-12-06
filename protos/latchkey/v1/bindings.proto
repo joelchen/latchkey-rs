@@ -1,0 +1,63 @@
+syntax = "proto3";
+
+package latchkey.v1;
+
+import "google/protobuf/timestamp.proto";
+import "latchkey/v1/common.proto";
+import "latchkey/v1/pagination.proto";
+
+message Binding {
+  string id = 1;
+  string role = 2;
+  Member member = 3;
+  Scope scope = 4;
+  string created_by = 5;
+  google.protobuf.Timestamp created_at = 6;
+}
+
+message CreateBindingRequest {
+  string tenant = 1;
+  string role = 2;
+  Member member = 3;
+  Scope scope = 4;
+}
+
+message CreateBindingResponse {
+  Binding binding = 1;
+  uint64 revision = 2;
+}
+
+message DeleteBindingRequest {
+  string tenant = 1;
+  string binding_id = 2;
+}
+
+message DeleteBindingResponse {
+  uint64 revision = 1;
+}
+
+message ListBindingsRequest {
+  string tenant = 1;
+  // Optional filters; unset means any.
+  Member member = 2;
+  string role = 3;
+  Scope scope = 4;
+  PaginationRequest pagination = 5;
+}
+
+message ListBindingsResponse {
+  repeated Binding bindings = 1;
+  PaginationResponse pagination = 2;
+  uint64 revision = 3;
+}
+
+message PurgeResourceRequest {
+  string tenant = 1;
+  string kind = 2;
+  string resource_id = 3;
+}
+
+message PurgeResourceResponse {
+  // Zero when there was nothing to purge.
+  uint64 revision = 1;
+}

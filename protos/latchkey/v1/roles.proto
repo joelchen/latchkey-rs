@@ -1,0 +1,87 @@
+syntax = "proto3";
+
+package latchkey.v1;
+
+import "latchkey/v1/common.proto";
+import "latchkey/v1/pagination.proto";
+
+message Permission {
+  // An exact kind ("filament.pipeline") or a domain wildcard
+  // ("filament.*"). Never matches admin-only or latchkey.* kinds.
+  string kind_pattern = 1;
+  Action action = 2;
+}
+
+message Role {
+  // Unique within the tenant. admin, creator and viewer are reserved.
+  string name = 1;
+  string description = 2;
+  bool builtin = 3;
+  // For built-in roles, computed from the registered kinds as the answering
+  // server last loaded them, the same ones its checks use. Just after a kind
+  // changes on another server, this can briefly lag.
+  repeated Permission permissions = 4;
+  // Names the role's description and permissions as they are now, and
+  // changes when either does. Empty for a built-in role.
+  string etag = 5;
+}
+
+message ListRolesRequest {
+  string tenant = 1;
+  PaginationRequest pagination = 2;
+}
+
+message ListRolesResponse {
+  // Built-in roles first, then custom roles by name.
+  repeated Role roles = 1;
+  PaginationResponse pagination = 2;
+  uint64 revision = 3;
+}
+
+message GetRoleRequest {
+  string tenant = 1;
+  string role = 2;
+}
+
+message GetRoleResponse {
+  Role role = 1;
+  uint64 revision = 2;
+}
+
+message CreateRoleRequest {
+  string tenant = 1;
+  string name = 2;
+  string description = 3;
+  repeated Permission permissions = 4;
+}
+
+message CreateRoleResponse {
+  Role role = 1;
+  uint64 revision = 2;
+}
+
+message UpdateRoleRequest {
+  string tenant = 1;
+  string role = 2;
+  string description = 3;
+  // Replaces the role's permissions.
+  repeated Permission permissions = 4;
+  // The etag of the role as the caller read it. ABORTED if the role has
+  // changed since, so an update never undoes one it did not see.
+  // INVALID_ARGUMENT if empty.
+  string etag = 5;
+}
+
+message UpdateRoleResponse {
+  Role role = 1;
+  uint64 revision = 2;
+}
+
+message DeleteRoleRequest {
+  string tenant = 1;
+  string role = 2;
+}
+
+message DeleteRoleResponse {
+  uint64 revision = 1;
+}

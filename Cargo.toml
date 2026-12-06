@@ -1,0 +1,69 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/latchkey-proto",
+    "crates/latchkey-engine",
+    "crates/latchkey-datastore",
+    "crates/latchkey-server",
+    "crates/latchkey-cli",
+    "crates/latchkeytest",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+authors = ["Galaxy-IO Architecture Team"]
+
+[workspace.dependencies]
+# Internal workspace crates
+latchkey-proto = { path = "crates/latchkey-proto" }
+latchkey-engine = { path = "crates/latchkey-engine" }
+latchkey-datastore = { path = "crates/latchkey-datastore" }
+latchkey-server = { path = "crates/latchkey-server" }
+
+# Tier-0 shared modules
+modules-identity = { git = "https://github.com/joelchen/modules-rs" }
+
+# Async & concurrency
+tokio = { version = "1.43", features = ["full"] }
+async-trait = "0.1"
+parking_lot = "0.12"
+
+# Serialization & data formats
+serde = { version = "1.0", features = ["derive"] }
+serde_json = { version = "1.0", features = ["preserve_order"] }
+serde_yaml = "0.9"
+bytes = "1.9"
+base64 = "0.22"
+hex = "0.4"
+
+# Cryptography, Checksums & IDs
+sha2 = "0.10"
+uuid = { version = "1.12", features = ["v4", "v7", "serde"] }
+rand = "0.8"
+
+# Time, URL & Regex
+chrono = { version = "0.4", features = ["serde"] }
+url = "2.5"
+
+# Database
+sqlx = { version = "0.8", features = ["runtime-tokio-rustls", "postgres", "sqlite", "chrono", "json", "uuid"] }
+
+# HTTP / Web / CLI
+http = "1.2"
+axum = { version = "0.8", features = ["macros"] }
+tower = { version = "0.5", features = ["util"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+clap = { version = "4.5", features = ["derive", "env"] }
+
+# Error handling & Observability
+thiserror = "2.0"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+
+# Testing
+tempfile = "3.15"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"

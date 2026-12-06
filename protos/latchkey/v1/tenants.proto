@@ -1,0 +1,21 @@
+syntax = "proto3";
+
+package latchkey.v1;
+
+import "latchkey/v1/common.proto";
+
+message EnsureTenantRequest {
+  string tenant = 1;
+  // Bound as Admin when the tenant is created. For a tenant that exists it
+  // is bound only when the tenant has no Admin and an operator is calling,
+  // which is how a tenant whose last Admin the directory removed gets one
+  // again. It must be active.
+  Subject first_admin = 2;
+}
+
+message EnsureTenantResponse {
+  bool created = 1;
+  uint64 revision = 2;
+  // first_admin was bound by this call.
+  bool admin_bound = 3;
+}

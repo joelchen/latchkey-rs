@@ -1,0 +1,100 @@
+syntax = "proto3";
+
+package latchkey.v1;
+
+import "latchkey/v1/common.proto";
+import "latchkey/v1/pagination.proto";
+
+enum GroupSource {
+  GROUP_SOURCE_UNSPECIFIED = 0;
+  GROUP_SOURCE_MANUAL = 1;
+  GROUP_SOURCE_DIRECTORY = 2;
+  GROUP_SOURCE_SCIM = 3;
+  GROUP_SOURCE_BUILTIN = 4;
+}
+
+message Group {
+  string id = 1;
+  string name = 2;
+  GroupSource source = 3;
+  // Directory or SCIM id.
+  string external_id = 4;
+}
+
+message CreateGroupRequest {
+  string tenant = 1;
+  // "Everyone" is reserved.
+  string name = 2;
+}
+
+message CreateGroupResponse {
+  Group group = 1;
+  uint64 revision = 2;
+}
+
+message UpdateGroupRequest {
+  string tenant = 1;
+  string group_id = 2;
+  string name = 3;
+}
+
+message UpdateGroupResponse {
+  Group group = 1;
+  uint64 revision = 2;
+}
+
+message DeleteGroupRequest {
+  string tenant = 1;
+  string group_id = 2;
+}
+
+message DeleteGroupResponse {
+  uint64 revision = 1;
+}
+
+message ListGroupsRequest {
+  string tenant = 1;
+  PaginationRequest pagination = 2;
+  // Optional search over the name, matching any part of it and ignoring
+  // the case of ASCII letters only.
+  string search = 3;
+}
+
+message ListGroupsResponse {
+  repeated Group groups = 1;
+  PaginationResponse pagination = 2;
+  uint64 revision = 3;
+}
+
+message AddMembersRequest {
+  string tenant = 1;
+  string group_id = 2;
+  // Each subject must already exist in the tenant.
+  repeated Subject subjects = 3;
+}
+
+message AddMembersResponse {
+  uint64 revision = 1;
+}
+
+message RemoveMembersRequest {
+  string tenant = 1;
+  string group_id = 2;
+  repeated Subject subjects = 3;
+}
+
+message RemoveMembersResponse {
+  uint64 revision = 1;
+}
+
+message ListMembersRequest {
+  string tenant = 1;
+  string group_id = 2;
+  PaginationRequest pagination = 3;
+}
+
+message ListMembersResponse {
+  repeated Subject subjects = 1;
+  PaginationResponse pagination = 2;
+  uint64 revision = 3;
+}

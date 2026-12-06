@@ -1,0 +1,24 @@
+[package]
+name = "latchkeytest"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+latchkey-proto.workspace = true
+latchkey-engine.workspace = true
+latchkey-datastore.workspace = true
+latchkey-server.workspace = true
+modules-identity.workspace = true
+tokio.workspace = true
+async-trait.workspace = true
+parking_lot.workspace = true
+http.workspace = true
+axum.workspace = true
+tower.workspace = true
+bytes.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true
